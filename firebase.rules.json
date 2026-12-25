@@ -1,0 +1,50 @@
+{
+  "rules": {
+    "auth_sessions": {
+      "$session_id": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "posts": {
+      ".read": "auth != null",
+      "$post_id": {
+        ".write": "auth != null"
+      }
+    },
+    "user_threads": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null"
+      }
+    },
+    "chats": {
+      "$thread_id": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "matchmaking": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "matches": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null"
+      }
+    },
+    "stranger_rooms": {
+      "$room_id": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

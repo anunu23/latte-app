@@ -1,0 +1,102 @@
+name: Build Latte Android APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Ubuntu & SVG dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev build-essential cmake curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev \
+            librsvg2-dev librsvg2-bin
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Platform 34 & NDK 27
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> $GITHUB_ENV
+
+      - name: Setup Rust Toolchain (Android Targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Cache Rust Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install cargo-binstall
+        uses: taiki-e/install-action@cargo-binstall
+
+      - name: Install Tauri CLI v2
+        run: cargo binstall -y tauri-cli@^2.0.0 || cargo install tauri-cli --version "^2.0.0" --locked
+
+      - name: Generate Icons & Build Android APK
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_DB_URL: ${{ secrets.FIREBASE_DB_URL }}
+          LATTE_AUTH_BRIDGE_URL: ${{ secrets.LATTE_AUTH_BRIDGE_URL }}
+        run: |
+          rsvg-convert -w 1024 -h 1024 -b none src-tauri/latte-logo.svg -o /tmp/latte-1024.png
+          cd src-tauri
+          cargo tauri icon /tmp/latte-1024.png
+          cargo tauri android init --ci
+          cargo tauri icon /tmp/latte-1024.png
+          cargo tauri android build --apk --target aarch64
+
+      - name: Zipalign & Sign APK for Direct Android Install
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          PASS="${KS_PASS:-latte123456}"
+          UNSIGNED_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*-release-unsigned.apk" | head -n 1)
+          if [ -z "$UNSIGNED_APK" ]; then
+            UNSIGNED_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          fi
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+
+          keytool -genkeypair -v \
+            -keystore latte.keystore \
+            -alias latte \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$PASS" \
+            -keypass "$PASS" \
+            -dname "CN=Latte, OU=Mobile, O=LatteApp, L=Hanoi, S=HN, C=VN"
+
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" Latte-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks latte.keystore \
+            --ks-key-alias latte \
+            --ks-pass "pass:$PASS" \
+            --key-pass "pass:$PASS" \
+            --out Latte-arm64.apk \
+            Latte-aligned.apk
+
+      - name: Upload Ready-to-Install Latte APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Latte-Android-APK
+          path: Latte-arm64.apk

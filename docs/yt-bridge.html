@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Latte YouTube Bridge</title>
+  <style>
+    html, body, #player {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #000; overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div id="player"></div>
+  <script>
+    let player = null;
+    let ready = false;
+    let pendingCmds = [];
+
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+
+    function emitToApp(type, data = {}) {
+      window.parent.postMessage({ source: "latte-yt-bridge", type, ...data }, "*");
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      player = new YT.Player("player", {
+        width: "100%",
+        height: "100%",
+        playerVars: {
+          autoplay: 1,
+          playsinline: 1,
+          controls: 0,
+          rel: 0,
+          modestbranding: 1,
+          origin: window.location.origin
+        },
+        events: {
+          onReady: () => {
+            ready = true;
+            const iframe = document.querySelector("iframe");
+            if (iframe) {
+              iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+              iframe.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
+            }
+            emitToApp("ready");
+            pendingCmds.forEach(runCmd);
+            pendingCmds = [];
+            setInterval(() => {
+              if (player && typeof player.getCurrentTime === "function") {
+                emitToApp("time", {
+                  currentTime: player.getCurrentTime() || 0,
+                  duration: player.getDuration() || 0,
+                  state: player.getPlayerState()
+                });
+              }
+            }, 500);
+          },
+          onStateChange: (e) => emitToApp("state", { state: e.data }),
+          onError: (e) => emitToApp("error", { code: e.data })
+        }
+      });
+    };
+
+    function runCmd(msg) {
+      if (!player) return;
+      if (msg.cmd === "load") {
+        player.loadVideoById({ videoId: msg.videoId, startSeconds: msg.startSeconds || 0 });
+      } else if (msg.cmd === "play") {
+        player.playVideo();
+      } else if (msg.cmd === "pause") {
+        player.pauseVideo();
+      } else if (msg.cmd === "seek") {
+        player.seekTo(msg.seconds || 0, true);
+      }
+    }
+
+    window.addEventListener("message", (ev) => {
+      const msg = ev.data;
+      if (!msg || msg.target !== "latte-yt-bridge") return;
+      if (!ready) {
+        pendingCmds.push(msg);
+      } else {
+        runCmd(msg);
+      }
+    });
+  </script>
+</body>
+</html>

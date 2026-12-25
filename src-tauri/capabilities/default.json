@@ -1,0 +1,9 @@
+{
+  "identifier": "default",
+  "description": "Quyền mặc định cho ứng dụng Latte trên Android",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "opener:default"
+  ]
+}

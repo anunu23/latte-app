@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng nhập Latte</title>
+  <style>
+    body {
+      margin: 0; font-family: system-ui, -apple-system, sans-serif;
+      background: #18120F; color: #F7DFD3;
+      display: flex; align-items: center; justify-content: center; min-height: 100vh;
+    }
+    .card {
+      background: #2A201B; padding: 30px 24px; border-radius: 28px;
+      max-width: 340px; width: 90%; text-align: center;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.45);
+    }
+    .blob {
+      width: 68px; height: 68px; border-radius: 24px; margin: 0 auto 14px auto;
+      background: #723608; color: #FFDBC8; font-size: 32px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    button {
+      width: 100%; padding: 15px; border-radius: 999px; border: none;
+      background: #FFB68B; color: #512300; font-weight: 700; font-size: 16px;
+      cursor: pointer; margin-top: 18px;
+    }
+    p { color: #D7C2B7; font-size: 14px; line-height: 1.5; margin: 8px 0 0 0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="blob">☕</div>
+    <h2 style="margin:0;">Latte</h2>
+    <p id="status">Nhấn nút bên dưới để xác thực tài khoản Google và quay lại ứng dụng Latte.</p>
+    <button id="loginBtn">Tiếp tục với Google</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const sid = params.get("sid");
+    const projectId = params.get("projectId");
+    const apiKey = params.get("apiKey");
+    const dbUrl = params.get("dbUrl");
+    const statusEl = document.getElementById("status");
+    const btn = document.getElementById("loginBtn");
+
+    if (!sid || !apiKey || !dbUrl || !projectId) {
+      statusEl.textContent = "Thiếu tham số phiên đăng nhập từ ứng dụng Latte.";
+      btn.style.display = "none";
+    } else {
+      const app = initializeApp({
+        apiKey,
+        authDomain: `${projectId}.firebaseapp.com`,
+        databaseURL: dbUrl,
+        projectId
+      });
+      const auth = getAuth(app);
+      const provider = new GoogleAuthProvider();
+
+      btn.addEventListener("click", async () => {
+        try {
+          btn.disabled = true;
+          statusEl.textContent = "Đang kết nối với Google...";
+          const result = await signInWithPopup(auth, provider);
+          const credential = GoogleAuthProvider.credentialFromResult(result);
+
+          await fetch(`${dbUrl}/auth_sessions/${encodeURIComponent(sid)}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ google_id_token: credential.idToken })
+          });
+
+          statusEl.textContent = "Đăng nhập thành công! Bạn hãy chuyển lại về ứng dụng Latte.";
+          btn.textContent = "Đã hoàn tất ✓";
+        } catch (err) {
+          btn.disabled = false;
+          statusEl.textContent = "Lỗi đăng nhập: " + err.message;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

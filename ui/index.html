@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="vi" data-scheme="latte">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Latte</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <audio id="globalAudio" preload="auto"></audio>
+
+  <!-- KHUNG TRÌNH PHÁT YOUTUBE DUY NHẤT (ĐƯỢC DOCK LINH HOẠT GIỮA CÁC TAB ĐỂ KHÔNG BỊ TẢI LẠI) -->
+  <div id="ytPersistentStage" class="yt-persistent-stage">
+    <div id="ytIframeMount"></div>
+  </div>
+
+  <!-- MÀN HÌNH ĐĂNG NHẬP -->
+  <section id="authScreen" class="auth-screen">
+    <div class="hero-blob">☕</div>
+    <h1 class="display-title">Latte</h1>
+    <p class="body-muted">Mạng xã hội âm nhạc, nghe chung YouTube / YouTube Music đồng bộ từng giây & kết nối cảm xúc.</p>
+
+    <div class="m3-card" style="display:flex; flex-direction:column; gap:12px;">
+      <button id="googleLoginBtn" class="m3-btn">
+        <span>🔐</span> Tiếp tục bằng tài khoản Google
+      </button>
+      <p id="authStatus" class="body-muted" style="text-align:center; font-size:12px;"></p>
+
+      <div style="border-top:1px solid var(--md-outline); padding-top:12px; display:flex; gap:8px;">
+        <input id="demoNickname" class="m3-input" placeholder="Nhập tên hiển thị..." />
+        <button id="demoLoginBtn" class="m3-btn tonal" style="width:auto; white-space:nowrap;">Dùng thử</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- KHUNG CHÍNH 3 TAB -->
+  <main id="appShell" class="app-shell">
+    <header class="top-app-bar">
+      <h1 id="topBarTitle" class="tab-headline">Bảng tin</h1>
+      <div class="top-actions">
+        <button id="paletteBtn" class="icon-pill" title="Đổi sắc thái Material You">🎨 Sắc thái</button>
+        <button id="themeModeBtn" class="icon-pill" title="Đổi Sáng/Tối">🌗</button>
+      </div>
+    </header>
+
+    <div class="tab-viewport">
+      <!-- TAB 1: BẢNG TIN (FACEBOOK) -->
+      <section id="tabFeed" class="tab-pane active">
+        <div id="storiesStrip" class="stories-strip"></div>
+
+        <div id="openComposerBtn" class="composer-trigger">
+          <div id="myFeedAvatar" class="avatar-circle">L</div>
+          <div style="flex:1; color:var(--md-on-surface-variant); font-size:14px;">
+            Chia sẻ cảm xúc hoặc dán link YouTube Music...
+          </div>
+          <span style="font-size:20px;">▶️</span>
+        </div>
+
+        <div id="feedList" style="display:flex; flex-direction:column; gap:14px;"></div>
+      </section>
+
+      <!-- TAB 2: TRÒ CHUYỆN (MESSENGER) -->
+      <section id="tabChat" class="tab-pane">
+        <input id="chatSearchInput" class="m3-input" placeholder="🔍 Tìm bạn bè hoặc cuộc trò chuyện..." />
+
+        <div>
+          <p class="body-muted" style="font-size:12px; font-weight:700; margin-bottom:6px;">ĐANG HOẠT ĐỘNG & GHI CHÚ NHẠC</p>
+          <div id="activeNowRail" class="active-now-rail"></div>
+        </div>
+
+        <div id="threadList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </section>
+
+      <!-- TAB 3: LÀM QUEN (MOCHA) -->
+      <section id="tabStranger" class="tab-pane">
+        <div id="strangerLobby" class="radar-stage">
+          <div class="vinyl-disc">🎧</div>
+          <h2 style="margin:0; font-size:22px;">Nghe YouTube Music với người lạ</h2>
+          <p class="body-muted">Chọn tần số âm nhạc lúc này để Latte ghép đôi hai máy nghe chung hoặc xem MV khớp từng giây.</p>
+
+          <input id="strangerMoodInput" class="m3-input" placeholder="Lời nhắn tâm sự ngắn (vd: Đêm nay muốn nghe Lofi...)" />
+
+          <div id="genreChips" class="genre-chips">
+            <button class="genre-pill active" data-genre="lofi">🌙 Lofi Đêm</button>
+            <button class="genre-pill" data-genre="indie">🎸 Indie & Chill</button>
+            <button class="genre-pill" data-genre="acoustic">☕ Acoustic</button>
+            <button class="genre-pill" data-genre="vpop">✨ V-Pop / US-UK</button>
+          </div>
+
+          <button id="findStrangerBtn" class="m3-btn">Bắt đầu quét tần số</button>
+          <p id="strangerMatchStatus" class="body-muted" style="font-size:13px;"></p>
+        </div>
+
+        <div id="strangerRoom" style="display:none; flex-direction:column; gap:12px;">
+          <div class="radar-stage" style="padding:15px;">
+            <div style="width:100%; display:flex; justify-content:space-between; align-items:center;">
+              <div style="text-align:left;">
+                <strong id="strangerPartnerName" style="font-size:16px;">Người lạ</strong>
+                <p id="strangerPartnerNote" class="body-muted" style="font-size:12px;"></p>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button id="promoteFriendBtn" class="icon-pill" style="background:var(--md-primary); color:var(--md-on-primary);">➕ Kết bạn</button>
+                <button id="leaveStrangerBtn" class="icon-pill">Rời</button>
+              </div>
+            </div>
+
+            <!-- Thanh chuyển đổi Nhạc Vinyl / Xem MV YouTube / Hàng đợi -->
+            <div class="deck-toolbar" style="width:100%; justify-content:center;">
+              <div class="segmented-pills">
+                <button id="stAudioModeBtn" class="seg-btn active">🎧 Đĩa nhạc</button>
+                <button id="stVideoModeBtn" class="seg-btn">🎬 Xem MV</button>
+              </div>
+              <button id="stQueueBtn" class="icon-pill" style="height:30px; font-size:11px;">📋 Hàng đợi (0)</button>
+            </div>
+
+            <div id="strangerVinylWrap">
+              <div id="strangerVinyl" class="vinyl-disc">
+                <span id="strangerVinylEmoji">🎵</span>
+                <img id="strangerVinylCover" class="vinyl-cover" alt="cover" />
+              </div>
+            </div>
+
+            <!-- Vị trí neo khung MV YouTube ở Tab 3 -->
+            <div id="stVideoAnchor" style="width:100%;"></div>
+
+            <div style="max-width:100%;">
+              <span id="stSourceBadge" class="yt-badge" style="margin-bottom:4px;">▶ YouTube Music</span>
+              <div id="stTrackTitle" style="font-weight:800; font-size:15px;">Chưa chọn bài</div>
+              <p id="stTrackMeta" class="body-muted" style="font-size:12px;"></p>
+            </div>
+
+            <button id="stUnlockAudioBtn" class="unlock-audio-banner">
+              🔊 Chạm để đồng bộ âm thanh YouTube với đối phương
+            </button>
+            <div id="stEmbedErrorBox" class="unlock-audio-banner" style="background:#5C2B29; color:#FFDAD6;"></div>
+
+            <div class="seek-row" style="width:100%;">
+              <span id="stCurTime">0:00</span>
+              <input id="stSeekSlider" type="range" min="0" max="100" value="0" class="seek-slider" />
+              <span id="stDurTime">0:00</span>
+            </div>
+
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button id="stPlayBtn" class="morph-play-btn">▶</button>
+              <button id="stNextBtn" class="icon-pill">⏭ Tiếp</button>
+              <button id="stPickSongBtn" class="icon-pill">🔗 Dán link YT</button>
+            </div>
+          </div>
+
+          <div id="strangerMessages" class="m3-card" style="height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+
+          <div class="sticker-strip" style="padding:0;">
+            <button class="sticker-pill" data-target="stranger" data-sid="haha">😂 Cười xỉu</button>
+            <button class="sticker-pill" data-target="stranger" data-sid="love">💖 Thả tim</button>
+            <button class="sticker-pill" data-target="stranger" data-sid="chill">🎶 Hợp gu</button>
+            <button class="sticker-pill" data-target="stranger" data-sid="okia">😮 Ơ kìa</button>
+          </div>
+
+          <div style="display:flex; gap:8px;">
+            <input id="strangerMsgInput" class="m3-input" placeholder="Tâm sự hoặc dán link YouTube..." />
+            <button id="strangerSendBtn" class="m3-btn" style="width:auto; padding:0 20px;">Gửi</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- MINI-PLAYER NỔI KHI THU NHỎ PHÒNG CHAT ĐỂ LƯỚT BẢNG TIN -->
+    <div id="floatingMiniPlayer" class="floating-mini-player">
+      <img id="miniPlayerThumb" class="thumb-squircle" src="" alt="thumb" />
+      <div id="miniPlayerInfo" style="flex:1; min-width:0; cursor:pointer;">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <div id="miniEq" class="eq-bars"><span></span><span></span><span></span></div>
+          <strong id="miniPlayerTitle" style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Đang phát</strong>
+        </div>
+        <div id="miniPlayerSub" style="font-size:11px; opacity:0.85; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Chạm để mở lại phòng nghe chung</div>
+      </div>
+      <button id="miniPlayPauseBtn" class="morph-play-btn" style="width:38px; height:38px; font-size:15px;">⏸</button>
+    </div>
+
+    <nav class="m3-nav-bar">
+      <button class="nav-item active" data-tab="tabFeed" data-title="Bảng tin">
+        <span class="nav-pill">📰</span>
+        <span>Bảng tin</span>
+      </button>
+      <button class="nav-item" data-tab="tabChat" data-title="Trò chuyện">
+        <span class="nav-pill">💬</span>
+        <span>Trò chuyện</span>
+      </button>
+      <button class="nav-item" data-tab="tabStranger" data-title="Làm quen">
+        <span class="nav-pill">🎧</span>
+        <span>Làm quen</span>
+      </button>
+    </nav>
+  </main>
+
+  <!-- KHUNG CHAT MESSENGER FULL-SCREEN (TÍCH HỢP YOUTUBE / YT MUSIC CO-LISTENING) -->
+  <aside id="chatOverlay" class="chat-overlay">
+    <header class="top-app-bar">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button id="closeChatBtn" class="icon-pill" title="Thu nhỏ về Mini-Player">↓ Thu nhỏ</button>
+        <div>
+          <strong id="chatPartnerName" style="font-size:17px;">Bạn chat</strong>
+          <p id="chatSyncBadge" class="body-muted" style="font-size:11px;">Đồng bộ YouTube Music thời gian thực</p>
+        </div>
+      </div>
+      <button id="chatPickSongBtn" class="icon-pill" style="background:var(--md-primary); color:var(--md-on-primary);">🔗 Dán link YT</button>
+    </header>
+
+    <div class="inchat-music-deck">
+      <div class="deck-toolbar">
+        <div class="segmented-pills">
+          <button id="chatAudioModeBtn" class="seg-btn active">🎧 Nhạc</button>
+          <button id="chatVideoModeBtn" class="seg-btn">🎬 MV</button>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span id="chatSourceBadge" class="yt-badge">▶ YT Music</span>
+          <button id="chatQueueBtn" class="seg-btn" style="background:rgba(0,0,0,0.25);">📋 Hàng đợi (0)</button>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:11px;">
+        <img id="chatTrackThumb" class="thumb-squircle" src="https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg" alt="cover" />
+        <div style="flex:1; min-width:0;">
+          <div id="chatTrackTitle" style="font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            Dán link YouTube / YT Music để nghe chung
+          </div>
+          <div id="chatTrackSub" style="font-size:11px; opacity:0.86; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            Hỗ trợ youtube.com, youtu.be & music.youtube.com
+          </div>
+        </div>
+        <button id="chatPlayBtn" class="morph-play-btn">▶</button>
+        <button id="chatNextBtn" class="icon-pill" style="height:36px; padding:0 10px;">⏭</button>
+      </div>
+
+      <!-- Vị trí neo khung MV YouTube ngay trong tin nhắn Messenger -->
+      <div id="chatVideoAnchor"></div>
+
+      <button id="chatUnlockAudioBtn" class="unlock-audio-banner">
+        🔊 Chạm để bắt nhịp âm thanh YouTube cùng bạn chat
+      </button>
+      <div id="chatEmbedErrorBox" class="unlock-audio-banner" style="background:#5C2B29; color:#FFDAD6;"></div>
+
+      <div class="seek-row">
+        <span id="chatCurTime">0:00</span>
+        <input id="chatSeekSlider" type="range" min="0" max="100" value="0" class="seek-slider" />
+        <span id="chatDurTime">0:00</span>
+      </div>
+    </div>
+
+    <div id="chatMessages" class="messages-scroll"></div>
+
+    <!-- Gợi ý thông minh khi phát hiện người dùng gõ/dán link YouTube vào ô chat -->
+    <div id="chatSmartLinkHint" class="smart-link-hint">
+      <span id="chatSmartLinkText" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🎵 Đã nhận diện link YouTube!</span>
+      <button id="chatSmartPlayNowBtn" class="icon-pill" style="height:28px; background:var(--md-primary); color:var(--md-on-primary);">Phát chung luôn</button>
+    </div>
+
+    <div id="replyBanner" style="display:none; padding:6px 16px; background:var(--md-surface-container); font-size:12px; justify-content:space-between; align-items:center;">
+      <span id="replyText">Đang trả lời...</span>
+      <button id="cancelReplyBtn" class="icon-pill" style="height:26px; padding:0 8px;">✕</button>
+    </div>
+
+    <div class="sticker-strip">
+      <button class="sticker-pill" data-target="chat" data-sid="haha">😂 Cười xỉu</button>
+      <button class="sticker-pill" data-target="chat" data-sid="love">💖 Thả tim</button>
+      <button class="sticker-pill" data-target="chat" data-sid="chill">🎶 Hợp gu</button>
+      <button class="sticker-pill" data-target="chat" data-sid="okia">😮 Ơ kìa</button>
+    </div>
+
+    <div class="composer-bar">
+      <input id="chatMsgInput" class="m3-input" placeholder="Nhắn tin hoặc dán link YouTube / YT Music..." />
+      <button id="chatSendBtn" class="m3-btn" style="width:auto; padding:12px 20px;">Gửi</button>
+    </div>
+  </aside>
+
+  <!-- BOTTOM SHEET 1: ĐĂNG BÀI BẢNG TIN KÈM LINK YOUTUBE / YT MUSIC -->
+  <div id="postSheet" class="sheet-backdrop">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <h3 style="margin:0;">Tạo bài viết mới</h3>
+      <textarea id="postContentInput" class="m3-input" rows="3" placeholder="Bạn đang nghĩ gì? (Dán link YouTube vào đây hoặc ô dưới đều được)"></textarea>
+
+      <div style="display:flex; gap:8px;">
+        <input id="postYtUrlInput" class="m3-input" placeholder="🔗 Dán link YouTube / YouTube Music..." />
+        <button id="postPasteYtBtn" class="icon-pill" style="height:auto; white-space:nowrap;">📋 Dán</button>
+      </div>
+
+      <div id="postYtPreview" class="yt-preview-box">
+        <div style="display:flex; gap:10px; align-items:center;">
+          <img id="postYtThumb" class="thumb-squircle" src="" alt="yt" />
+          <div style="flex:1; min-width:0;">
+            <span id="postYtBadge" class="yt-badge">YouTube Music</span>
+            <div id="postYtTitle" style="font-weight:700; font-size:13px; margin-top:2px;"></div>
+            <div id="postYtArtist" class="body-muted" style="font-size:11px;"></div>
+          </div>
+          <button id="clearPostYtBtn" class="icon-pill" style="height:30px;">✕</button>
+        </div>
+      </div>
+
+      <select id="postFeelingSelect" class="m3-input">
+        <option value="">Chọn cảm xúc / hoạt động (tùy chọn)</option>
+        <option value="Đang chill YT Music ☕">☕ Đang chill YT Music</option>
+        <option value="Tìm bạn nghe chung 🎧">🎧 Tìm bạn nghe chung</option>
+        <option value="Vui vẻ ✨">✨ Đang thấy vui vẻ</option>
+        <option value="Suy tư đêm khuya 🌙">🌙 Suy tư đêm khuya</option>
+      </select>
+
+      <div style="display:flex; gap:10px;">
+        <button id="closePostSheetBtn" class="m3-btn tonal">Hủy</button>
+        <button id="submitPostBtn" class="m3-btn">Đăng lên Bảng tin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET 2: BÌNH LUẬN -->
+  <div id="commentSheet" class="sheet-backdrop">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <h3 style="margin:0;">Bình luận</h3>
+      <div id="commentList" style="display:flex; flex-direction:column; gap:8px; max-height:45vh; overflow-y:auto;"></div>
+      <div style="display:flex; gap:8px;">
+        <input id="commentInput" class="m3-input" placeholder="Viết bình luận..." />
+        <button id="submitCommentBtn" class="m3-btn" style="width:auto;">Gửi</button>
+      </div>
+      <button id="closeCommentSheetBtn" class="m3-btn tonal">Đóng</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET 3: DÁN LINK YOUTUBE / YOUTUBE MUSIC & GỢI Ý NHANH -->
+  <div id="songPickerSheet" class="sheet-backdrop">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">Nghe qua YouTube / YT Music</h3>
+        <button id="pasteClipboardYtBtn" class="icon-pill" style="background:var(--md-primary-container); color:var(--md-on-primary-container);">
+          📋 Dán nhanh từ bộ nhớ tạm
+        </button>
+      </div>
+
+      <input id="ytLinkInput" class="m3-input" placeholder="Dán link youtube.com, youtu.be hoặc music.youtube.com..." />
+      <p id="ytResolveStatus" class="body-muted" style="font-size:12px;"></p>
+
+      <!-- Thẻ xem trước thông tin bài hát tự động trích xuất từ Rust oEmbed -->
+      <div id="ytResolvedCard" class="yt-preview-box">
+        <div style="display:flex; gap:11px; align-items:center;">
+          <img id="ytResolvedThumb" class="thumb-squircle" style="width:58px; height:58px;" src="" alt="thumb" />
+          <div style="flex:1; min-width:0;">
+            <span id="ytResolvedBadge" class="yt-badge">YouTube Music</span>
+            <div id="ytResolvedTitle" style="font-weight:800; font-size:14px; margin-top:3px;"></div>
+            <div id="ytResolvedArtist" class="body-muted" style="font-size:12px;"></div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="ytPlayNowBtn" class="m3-btn">▶ Phát đồng bộ ngay</button>
+          <button id="ytEnqueueBtn" class="m3-btn tonal">➕ Vào hàng đợi</button>
+        </div>
+      </div>
+
+      <p class="body-muted" style="font-size:12px; font-weight:700; margin-top:4px;">ĐÀI NHẠC YOUTUBE & LOFI GỢI Ý SẴN</p>
+      <div id="songCatalogList" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+      <button id="closeSongSheetBtn" class="m3-btn tonal">Đóng</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET 4: HÀNG ĐỢI NGHE CHUNG (SHARED QUEUE - SPOTIFY JAM) -->
+  <div id="queueSheet" class="sheet-backdrop">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">📋 Hàng đợi nghe chung</h3>
+        <button id="queueAddMoreBtn" class="icon-pill">➕ Thêm link YT</button>
+      </div>
+      <div id="queueListContainer" style="display:flex; flex-direction:column; gap:8px; max-height:48vh; overflow-y:auto;"></div>
+      <button id="closeQueueSheetBtn" class="m3-btn tonal">Đóng</button>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
