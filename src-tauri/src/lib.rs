@@ -429,7 +429,7 @@ pub fn parse_youtube_link(raw: &str) -> Option<(String, bool)> {
 
     for token in trimmed.split_whitespace() {
         let clean = token.trim_matches(|c: char| {
-            matches!(c, '(' | ')' | '[' | ']' | '<' | '>' | '"' | ''' | ',' | ';')
+            matches!(c, '(' | ')' | '[' | ']' | '<' | '>' | '"' | '\'' | ',' | ';')
         });
         let is_yt_music = clean.contains("music.youtube.com");
 
